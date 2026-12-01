@@ -33,6 +33,7 @@ import os
 import re
 from pathlib import Path
 from typing import Any, Final, Optional
+from urllib.parse import urlsplit
 
 import pulumi
 import pulumi_datarobot
@@ -404,10 +405,37 @@ def maybe_import_from_module(module: str, object_name: str) -> Optional[Any]:
 # The settings that point the agent at an MCP server, in datarobot-genai's precedence.
 MCP_SERVER_SETTINGS = ("MCP_WORKLOAD_ID", "MCP_DEPLOYMENT_ID", "EXTERNAL_MCP_URL")
 
+# With one of these, the agent connects to the MCP server with its DataRobot API token.
+MCP_API_TOKEN_SETTINGS: Final[tuple[str, ...]] = (
+    "MCP_WORKLOAD_ID",
+    "MCP_DEPLOYMENT_ID",
+)
+# The function group that connects to an MCP server with the caller's Okta token.
+OKTA_MCP_GROUP_TYPE: Final[str] = "mcp_client_with_xaa_support"
+# The project's MCP server, for a ``${MCP_SERVER_URL}`` in workflow.yaml.
+MCP_SERVER_URL: Final[str] = "MCP_SERVER_URL"
+_MCP_SERVER_URL_REFERENCE: Final[re.Pattern[str]] = re.compile(r"\$\{MCP_SERVER_URL\b")
+_LOOPBACK_HOSTS: Final[frozenset[str]] = frozenset({"localhost", "127.0.0.1", "::1"})
 
-def get_mcp_runtime_parameters_from_env() -> list[
-    pulumi_datarobot.CustomModelRuntimeParameterValueArgs
-]:
+
+def uses_okta_mcp_group() -> bool:
+    """True when workflow.yaml connects to ``${MCP_SERVER_URL}`` with the Okta MCP group."""
+    function_groups = _load_workflow_config().get("function_groups")
+    if not isinstance(function_groups, dict):
+        return False
+    for group in function_groups.values():
+        if not isinstance(group, dict) or group.get("_type") != OKTA_MCP_GROUP_TYPE:
+            continue
+        server = group.get("server")
+        url = server.get("url") if isinstance(server, dict) else None
+        if isinstance(url, str) and _MCP_SERVER_URL_REFERENCE.search(url):
+            return True
+    return False
+
+
+def get_mcp_runtime_parameters_from_env(
+    okta_mcp_group: bool = False,
+) -> list[pulumi_datarobot.CustomModelRuntimeParameterValueArgs]:
     mcp_runtime_parameters: list[
         pulumi_datarobot.CustomModelRuntimeParameterValueArgs
     ] = []
@@ -475,7 +503,9 @@ def get_mcp_runtime_parameters_from_env() -> list[
         )
         pulumi.info(f"External MCP configured with transport: {external_mcp_transport}")
 
-    if not any(os.environ.get(key) for key in MCP_SERVER_SETTINGS):
+    if not okta_mcp_group and not any(
+        os.environ.get(key) for key in MCP_SERVER_SETTINGS
+    ):
         pulumi.info(
             "MCP not configured: the agent deploys without MCP tools. To add some, set "
             + ", ".join(MCP_SERVER_SETTINGS[:-1])
@@ -483,6 +513,59 @@ def get_mcp_runtime_parameters_from_env() -> list[
         )
 
     return mcp_runtime_parameters
+
+
+def _okta_mcp_server_url() -> tuple[Any, bool]:
+    """Return the deployed agent's ``MCP_SERVER_URL`` and whether it is the project's MCP server."""
+    env_url = os.environ.get(MCP_SERVER_URL, "").strip()
+    is_local = urlsplit(env_url).hostname in _LOOPBACK_HOSTS
+    # A local address in .env is for local runs, so it never reaches the deployed agent.
+    if env_url and not is_local:
+        return env_url, False
+    endpoint = maybe_import_from_module(MCP_MODULE_NAME, "mcp_server_mcp_endpoint")
+    if endpoint is not None:
+        return endpoint, True
+    if not env_url:
+        raise ValueError(
+            "workflow.yaml connects to ${MCP_SERVER_URL}, but the project has no MCP "
+            "server and MCP_SERVER_URL is not set. Set it in .env (docs/agent/mcp.md)."
+        )
+    raise ValueError(
+        "MCP_SERVER_URL in .env is a local address, which a deployed agent cannot "
+        "reach. Set it to the MCP server's URL in DataRobot (docs/agent/mcp.md)."
+    )
+
+
+def _okta_mcp_runtime_parameters(
+    mcp_params: list[pulumi_datarobot.CustomModelRuntimeParameterValueArgs],
+) -> list[pulumi_datarobot.CustomModelRuntimeParameterValueArgs]:
+    """Add ``MCP_SERVER_URL`` and drop the API-token settings for that same server."""
+    mcp_server_url, own_server = _okta_mcp_server_url()
+
+    def same_server(
+        param: pulumi_datarobot.CustomModelRuntimeParameterValueArgs,
+    ) -> bool:
+        if param.key not in MCP_API_TOKEN_SETTINGS:
+            return False
+        # A setting that points at another server keeps its API-token connection.
+        return own_server or (
+            isinstance(param.value, str) and param.value in mcp_server_url
+        )
+
+    dropped = [str(p.key) for p in mcp_params if same_server(p)]
+    source = "the project's MCP server" if own_server else ".env"
+    pulumi.info(
+        f"MCP configured with the {OKTA_MCP_GROUP_TYPE} function group in "
+        f"workflow.yaml: the agent gets {MCP_SERVER_URL} from {source}"
+        + (f", and not {' or '.join(dropped)} for the same server." if dropped else ".")
+    )
+    return [p for p in mcp_params if not same_server(p)] + [
+        pulumi_datarobot.CustomModelRuntimeParameterValueArgs(
+            key=MCP_SERVER_URL,
+            type="string",
+            value=mcp_server_url,
+        )
+    ]
 
 
 def get_mcp_custom_model_runtime_parameters() -> list[
@@ -494,13 +577,20 @@ def get_mcp_custom_model_runtime_parameters() -> list[
     variables. Older versions of the MCP component pass none when their server
     runs on the Workload API (newer ones pass MCP_WORKLOAD_ID), so the agent then
     uses the settings in .env, such as MCP_WORKLOAD_ID.
+
+    When workflow.yaml connects to a server with the Okta MCP function group, the
+    agent gets MCP_SERVER_URL in place of the MCP_WORKLOAD_ID or MCP_DEPLOYMENT_ID for
+    that same server, so it does not also connect to it with its DataRobot API token.
     """
+    okta_mcp_group = uses_okta_mcp_group()
     mcp_params = maybe_import_from_module(
         MCP_MODULE_NAME, "mcp_custom_model_runtime_parameters"
     )
-    if mcp_params:
-        return mcp_params
-    return get_mcp_runtime_parameters_from_env()
+    if not mcp_params:
+        mcp_params = get_mcp_runtime_parameters_from_env(okta_mcp_group)
+    if okta_mcp_group:
+        return _okta_mcp_runtime_parameters(mcp_params)
+    return mcp_params
 
 
 def build_shared_agent_runtime_parameters() -> list[

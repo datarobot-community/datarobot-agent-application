@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased Changes
 
+## 11.12.11
+- Added `chat.requests`, `chat.active` and `chat.response.duration` metrics, and started exporting FastAPI HTTP metrics
+- Raised the minimum DataRobot XP plugin (`xp`) to 2.4.0
+- Updated `cryptography` to 50.0.2 in `core` and `fastapi_server`, and `grpcio` to 1.85.1 in `infra`, so they build against OpenSSL 4 on FIPS environments
+- Updated `agent` component from 11.11.118 to 11.11.129:
+  - Updated `datarobot-genai` from 0.31.2 to 0.34.3
+    - *Breaking changes*: Removed the deprecated `/.well-known/agent.json` and `/agent/authenticatedExtendedCard` routes; use `/.well-known/agent-card.json` and the JSON-RPC method `agent/getAuthenticatedExtendedCard`
+    - *Breaking changes*: Moved to `mem0ai` 2.x; agent memory on the DataRobot memory service requires DataRobot 11.10 or later
+    - *Breaking changes*: Moved A2A to `a2a-sdk` 1.x; custom code using `a2a-sdk` 0.3 types needs updating. Agents still answer v0.3 callers and can now call v1.0 agents
+    - Fixed Okta MCP tool calls hanging after about an hour; sessions now use the caller's latest token and reconnect after an MCP server restart
+    - Fixed agent card lookups with the caller's token failing when DataRobot rejects the agent's API key
+    - Fixed CrewAI overlapping requests failing with HTTP 422 "Executor is already running"; runs are now queued per event loop
+    - Fixed CrewAI spans reporting cumulative token usage
+    - Fixed moderation not reporting guard counters, scores and violation counts for non-streaming requests and blocked prompts
+    - Changed the `nat eval` task adherence result to the score alone, with the reason in `reasoning`
+  - Updated `datarobot-moderations` from 11.4.2 to 11.5.0:
+    - With `timeout_action: block`, a guard now also blocks when it is unavailable (network error, error response or other failure), not only on timeout
+    - A `model` guard whose deployment the token can't read is scored by deployment ID instead of failing
+    - Moderation events and custom metrics now always use `DATAROBOT_API_TOKEN`, never the caller's token
+    - Added `workload_id` to `model` guards for a guard model served as a DataRobot workload
+  - Added `MCP_SERVER_URL` for [MCP servers that require Okta XAA](docs/agent/mcp.md#mcp-servers-that-require-okta-xaa); when `workflow.yaml` uses it, the deployed agent no longer sends its DataRobot API token to that server
+  - Locked grpcio 1.85.1 so the agent installs on FIPS execution environments
+  - Raised the minimum Python version to 3.11.5
+  - Excluded `aioboto3` to allow CVE-patched `litellm`
+  - Updated CVE dependencies: authlib, joserfc, langgraph, litellm, mistune, nltk, pyasn1, soupsieve, tornado
+
 ## 11.12.10
 - Stopped storing the visitor's DataRobot API key in the FastAPI session cookie. The cookie is signed but not encrypted, so the key could be read by decoding the cookie. The session now keeps an HMAC of the key to detect a changed key. Existing sessions are rebuilt once on the next request, and visitors do not need to sign in again. Copies of cookies issued by earlier versions still contain the key, so if you think cookies from your application were exposed (for example in shared HAR files or logs), ask the affected users to rotate their DataRobot API keys.
 - The FastAPI server now forwards `TEST_USER_API_KEY` to the agent as `X-DATAROBOT-API-KEY` during local development when the request has no visitor API key, because the agent can no longer read the key from the authorization context.

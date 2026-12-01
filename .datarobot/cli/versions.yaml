@@ -10,7 +10,7 @@ dr:
     windows: irm https://cli.datarobot.com/winstall | iex
 xp:
   name: DataRobot XP plugin
-  minimum-version: 2.0.0
+  minimum-version: 2.4.0
   command: dr plugin version xp
   url: https://github.com/datarobot-oss/cli
   install:

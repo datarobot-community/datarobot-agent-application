@@ -3,7 +3,7 @@ import { test } from '@playwright/test';
 import { baseURL } from '../playwright.config';
 import { shouldCaptureVideo, attachTestMedia } from './media-capture';
 
-const USER_EMAIL = process.env.DATAROBOT_USER || 'buzok-ci-agents@datarobot.com';
+const USER_EMAIL = process.env.DATAROBOT_USER || 'buzok-ci-agentic-app@datarobot.com';
 const USER_PASSWORD = process.env.DATAROBOT_PASSWORD!;
 const TIMEOUT = 5 * 60 * 1000;
 

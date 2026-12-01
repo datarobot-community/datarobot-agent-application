@@ -26,6 +26,7 @@ from app.ag_ui.dragent import DRAgentAGUIAgent
 from app.ag_ui.storage import AGUIAgentWithStorage
 from app.config import Config
 from app.repo_types import ChatRepositoryLike, MessageRepositoryLike
+from app.telemetry.metrics import track_chat_request
 
 P = ParamSpec("P")
 
@@ -53,8 +54,11 @@ class AGUIStreamManager(Generic[P]):
         async def populate_queue() -> None:
             agent = self._agent_factory(*args, **kwargs)
             try:
-                async for event in agent.run(input):
-                    q.put(event)
+                # Measured here, not in the HTTP handler, so a run that continues
+                # after the user disconnects is still counted until it ends.
+                with track_chat_request(agent=agent.name):
+                    async for event in agent.run(input):
+                        q.put(event)
             finally:
                 # Always emit the end-of-stream sentinel, even if agent.run()
                 # raised, so iterate_queue (and the HTTP StreamingResponse)
