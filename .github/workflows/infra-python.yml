@@ -53,7 +53,7 @@ jobs:
         if: >-
           steps.run_unit_tests.outputs.coverage_report_exists == 'true' && github.event_name == 'pull_request' && github.actor
           != 'dependabot[bot]'
-        uses: orgoro/coverage@v3.2
+        uses: orgoro/coverage@v3.3
         with:
           coverageFile: infra/coverage.xml
           token: ${{ secrets.GITHUB_TOKEN }}
