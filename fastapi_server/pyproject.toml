@@ -8,32 +8,31 @@ requires-python = ">=3.11, <3.14"
 dependencies = [
     # Keep this in sync with the ag-ui-protocol version of the agent
     "ag-ui-protocol==0.1.15",
-    "aiohttp>=3.9.0",
     "aiosqlite>=0.21.0",
     "alembic>=1.16.5",
     "asyncpg>=0.30.0",
     "core",
     "datarobot-asgi-middleware>=0.2.0",
     "datarobot[auth-authlib,core]>=3.17.0rc1",
-    "fastapi[standard]>=0.115.11",
+    "fastapi>=0.115.11",
     "greenlet>=3.2.1",
     "httpx>=0.28.1",
     "itsdangerous>=2.2.0",
+    "jinja2>=3.1.6",
     "pydantic>=2.11.4",
-    "pydantic-settings>=2.9.1",
-    "opentelemetry-api>=1.22.0,<2.0.0",
-    "opentelemetry-sdk>=1.22.0,<2.0.0",
-    "opentelemetry-exporter-otlp-proto-http>=1.22.0,<2.0.0",
-    "opentelemetry-instrumentation>=0.43b0,<2.0.0",
-    "opentelemetry-instrumentation-fastapi>=0.43b0,<2.0.0",
-    "opentelemetry-instrumentation-httpx>=0.43b0,<2.0.0",
-    "opentelemetry-instrumentation-logging>=0.43b0,<2.0.0",
-    "opentelemetry-instrumentation-requests>=0.43b0,<2.0.0",
-    "opentelemetry-instrumentation-sqlalchemy>=0.43b0,<2.0.0",
+    "pydantic-settings>=2.14.2",
+    "opentelemetry-api>=1.46.0,<2.0.0",
+    "opentelemetry-sdk>=1.46.0,<2.0.0",
+    "opentelemetry-exporter-otlp-proto-http>=1.46.0,<2.0.0",
+    "opentelemetry-instrumentation>=0.67b0,<2.0.0",
+    "opentelemetry-instrumentation-fastapi>=0.67b0,<2.0.0",
+    "opentelemetry-instrumentation-httpx>=0.67b0,<2.0.0",
+    "opentelemetry-instrumentation-logging>=0.67b0,<2.0.0",
+    "opentelemetry-instrumentation-requests>=0.67b0,<2.0.0",
+    "opentelemetry-instrumentation-sqlalchemy>=0.67b0,<2.0.0",
     "python-dotenv>=1.0.1",
-    "ruff>=0.3.0",
     "sqlmodel>=0.0.24",
-    "uvicorn>=0.22.0",
+    "uvicorn[standard]>=0.22.0",
     "httpx-sse>=0.4.3",
 ]
 
@@ -44,22 +43,42 @@ dev = [
     "pytest-asyncio>=1.0.0",
     "pytest-cov>=6.1.1",
     "pytest-datadir>=1.6.1",
-    "pytest>=7.4.0",
-    "requests>=2.32.0",
+    "pytest>=9.0.3",
+    "requests>=2.33.0",
     "types-requests>=2.32.0",
     "respx>=0.22.0",
+    "ruff>=0.3.0",
     "httpx-sse>=0.4.3",
 ]
 
 [tool.uv]
 package = false
+# cve-sync:begin
+constraint-dependencies = [
+    "anyio>=4.14.2",
+    "authlib>=1.9.1",
+    "certifi>=2026.10.19",
+    "click>=8.3.3",
+    "cryptography>=50.0.0",
+    "fsspec>=2026.6.0",
+    "idna>=3.15",
+    "joserfc>=1.7.6",
+    "mako>=1.4.2",
+    "opentelemetry-api>=1.45.2",
+    "pydantic-settings>=2.14.2",
+    "pygments>=2.20.0",
+    "pytest>=9.0.3",
+    "requests>=2.33.0",
+    "starlette>=1.3.1",
+    "urllib3>=2.8.0",
+]
+# cve-sync:end
 
 [tool.uv.sources]
 core = { path = "../core", editable = true }
 
 [dependency-groups]
 dev = [
-    "ipdb>=0.13.13",
     "pytest-asyncio>=1.2.0",
 ]
 

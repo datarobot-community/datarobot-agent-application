@@ -155,38 +155,42 @@ def setup_logging(
 
 
 def setup_otel_env_variables(entity_id: str) -> None:
-    # do not override if already set
-    if os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT") or os.environ.get(
-        "OTEL_EXPORTER_OTLP_HEADERS"
-    ):
-        root.info(
-            "OTEL_EXPORTER_OTLP_ENDPOINT or OTEL_EXPORTER_OTLP_HEADERS already set, skipping"
+    """Fill in the standard OTLP env vars for DataRobot and tag spans with ``entity_id``.
+
+    Preset OTEL_EXPORTER_OTLP_ENDPOINT and OTEL_EXPORTER_OTLP_HEADERS are kept, so the
+    notebooks service's endpoint in codespace kernels stays. The entity id header is
+    added when missing: the collector needs it to file the spans.
+    """
+    otlp_endpoint = os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT") or os.environ.get(
+        "DATAROBOT_OTEL_COLLECTOR_BASE_URL", ""
+    )
+    datarobot_endpoint = os.environ.get("DATAROBOT_ENDPOINT")
+    if not otlp_endpoint and datarobot_endpoint:
+        parsed_url = urlparse(datarobot_endpoint)
+        otlp_endpoint = urlunparse(
+            (parsed_url.scheme, parsed_url.netloc, "otel", "", "", "")
         )
-        return
-
-    datarobot_endpoint = os.environ.get("DATAROBOT_ENDPOINT", "")
-    datarobot_api_token = os.environ.get("DATAROBOT_API_TOKEN")
-    otlp_endpoint = os.environ.get("DATAROBOT_OTEL_COLLECTOR_BASE_URL", "")
-
-    if not (datarobot_endpoint or otlp_endpoint):
+    if not otlp_endpoint:
         root.warning(
             "DATAROBOT_ENDPOINT or DATAROBOT_OTEL_COLLECTOR_BASE_URL not set, tracing is disabled"
         )
         return
 
-    if not datarobot_api_token:
-        root.warning("DATAROBOT_API_TOKEN not set, tracing is disabled")
-        return
+    otlp_headers = os.environ.get("OTEL_EXPORTER_OTLP_HEADERS")
+    if not otlp_headers:
+        datarobot_api_token = os.environ.get("DATAROBOT_API_TOKEN")
+        if not datarobot_api_token:
+            root.warning("DATAROBOT_API_TOKEN not set, tracing is disabled")
+            return
+        otlp_headers = f"X-DataRobot-Api-Key={datarobot_api_token}"
+    header_names = {h.split("=", 1)[0].strip().lower() for h in otlp_headers.split(",")}
+    if "x-datarobot-entity-id" in header_names:
+        root.info(
+            "X-DataRobot-Entity-Id already in OTEL_EXPORTER_OTLP_HEADERS, keeping it"
+        )
+    else:
+        otlp_headers += f",X-DataRobot-Entity-Id={entity_id}"
 
-    if not otlp_endpoint:
-        assert datarobot_endpoint is not None  # mypy
-        parsed_url = urlparse(datarobot_endpoint)
-        stripped_url = (parsed_url.scheme, parsed_url.netloc, "otel", "", "", "")
-        otlp_endpoint = urlunparse(stripped_url)
-
-    otlp_headers = (
-        f"X-DataRobot-Api-Key={datarobot_api_token},X-DataRobot-Entity-Id={entity_id}"
-    )
     os.environ["OTEL_EXPORTER_OTLP_ENDPOINT"] = otlp_endpoint
     os.environ["OTEL_EXPORTER_OTLP_HEADERS"] = otlp_headers
     root.info(

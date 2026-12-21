@@ -145,9 +145,21 @@ The registry lookup honors the following environment variables:
 | `DATAROBOT_API_TOKEN` | Yes | DataRobot API token for registry authentication. |
 | `DATAROBOT_ENDPOINT` | Yes | DataRobot API base URL, for example, `https://app.datarobot.com/api/v2`. |
 | `AGENT_CARD_REGISTRY_CACHE_TTL` | No | Hard cache TTL in seconds — maximum age for stale-if-error when the registry is unreachable. Default `86400` (24 hours). Set to `0` to disable caching. |
-| `AGENT_CARD_REGISTRY_SOFT_CACHE_TTL` | No | Soft cache TTL in seconds — entries within this age skip registry fetches. Must not exceed the hard TTL. Defaults to the hard TTL when unset. When set in `.env` at deploy time, infra registers it as a runtime parameter so the deployed agent receives the value. |
+| `AGENT_CARD_REGISTRY_SOFT_CACHE_TTL` | No | Soft cache TTL in seconds — entries within this age skip registry fetches. Must not exceed the hard TTL. Defaults to the hard TTL when unset. |
 | `AGENT_CARD_REGISTRY_TIMEOUT` | No | HTTP timeout in seconds for registry requests. Default `30`. |
 | `AGENT_CARD_REGISTRY_ON_DUPLICATE` | No | Resolution strategy when multiple cards share the same external ID: `first` (default) keeps the earliest registered card, `last` keeps the most recently registered card, `error` raises an exception. `first` is recommended for stability — `last` and `error` may alter agent behavior if a duplicate is introduced later. |
+| `AGENT_CARD_REGISTRY_SOURCE` | No | Base URL of the registry: `datarobot_endpoint` (default) uses `DATAROBOT_ENDPOINT`; `prefer_enclave` uses the enclave's own API when the agent runs on an enclave, and `DATAROBOT_ENDPOINT` everywhere else. |
+| `AGENT_CARD_REGISTRY_PATH` | No | Path after the base URL. Default `/agentCards/`. |
+
+When any `AGENT_CARD_REGISTRY_*` variable is set in `.env` at deploy time, infra registers it as a runtime parameter, so the deployed agent receives the value on both the Custom Models and the Workload API runtimes.
+
+On the Agent Runtime Grid there is no DataRobot monolith: the registry is the agent-discovery service, which the gateway serves at `/api/v2/discovery/agentCards/`. Unless the grid also routes `/api/v2/agentCards/` there, set the path in `.env` before deploying:
+
+```bash
+AGENT_CARD_REGISTRY_PATH=/discovery/agentCards/
+```
+
+Add `AGENT_CARD_REGISTRY_SOURCE=prefer_enclave` to read from the enclave's own copy of the registry when the agent runs on an enclave.
 
 
 ## Configuration reference

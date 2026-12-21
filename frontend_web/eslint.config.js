@@ -38,6 +38,11 @@ export default [
         },
         rules: {
             ...reactHooks.configs.recommended.rules,
+            // React Compiler rules. The app does not use the compiler, and these flag
+            // working patterns in existing code, so they warn instead of fail.
+            'react-hooks/set-state-in-effect': 'warn',
+            'react-hooks/purity': 'warn',
+            'react-hooks/preserve-manual-memoization': 'warn',
             'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
             'prettier/prettier': 'error',
             'no-unused-vars': 'off',
@@ -60,7 +65,7 @@ export default [
             // The project uses Tailwind v4 with a custom DataRobot design-system config
             // that the plugin cannot fully resolve, causing hundreds of false positives
             // for both standard utility classes and custom semantic tokens.
-            'better-tailwindcss/no-unregistered-classes': 'off',
+            'better-tailwindcss/no-unknown-classes': 'off',
             // enforce-consistent-line-wrapping conflicts with prettier's own line-
             // wrapping logic — ESLint adds newlines that prettier immediately removes.
             'better-tailwindcss/enforce-consistent-line-wrapping': 'off',

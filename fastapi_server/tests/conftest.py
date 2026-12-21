@@ -286,9 +286,9 @@ async def make_authenticated_client(
             )
 
             # Attach user objects to the client for easy access in tests
-            client.user = user  # type: ignore[attr-defined]
-            client.dr_user = test_dr_user  # type: ignore[attr-defined]
-            client.app_identity = identity  # type: ignore[attr-defined]
+            client.user = user
+            client.dr_user = test_dr_user
+            client.app_identity = identity
 
             return client
 
@@ -357,9 +357,9 @@ def authenticated_client(
     deps.identity_repo.list_by_user_id = AsyncMock(return_value=[app_identity])  # type: ignore[method-assign, union-attr]
 
     # Attach user objects to the client for easy access in tests
-    client.app_user = app_user  # type: ignore[attr-defined]
-    client.dr_user = test_dr_user  # type: ignore[attr-defined]
-    client.app_identity = app_identity  # type: ignore[attr-defined]
+    client.app_user = app_user
+    client.dr_user = test_dr_user
+    client.app_identity = app_identity
 
     return client
 

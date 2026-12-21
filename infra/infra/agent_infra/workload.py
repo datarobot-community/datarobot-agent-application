@@ -232,9 +232,9 @@ def _runtime_param_env_vars(
 ) -> list[pulumi_datarobot.ArtifactSpecContainerGroupContainerEnvironmentVarArgs]:
     """Translate shared runtime parameters into Workload container env vars.
 
-    | Source                                              | Workload mapping                    |
-    |------------------------------------------------------|--------------------------------------|
-    | ``type="credential"`` (session secret, Mem0 key, IDP JWK) | ``dr-credential`` reference   |
+    | Source                                                                          | Workload mapping            |
+    |---------------------------------------------------------------------------------|-----------------------------|
+    | ``type="credential"`` (session secret, Mem0 key, IDP JWK, external MCP headers) | ``dr-credential`` reference |
     | everything else (LLM/MCP params, ``IDP_AGENT_ID``, ``AGENT_GUNICORN_WORKER_TIMEOUT``, ``AGENT_MEMORY_SPACE_ID``) | plain ``name``/``value`` pair |
 
     ``CUSTOM_MODEL_WORKERS`` never reaches here — it's added only in

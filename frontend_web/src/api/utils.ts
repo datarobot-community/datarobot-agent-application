@@ -49,9 +49,7 @@ export function getApiErrorMessage(error: unknown, fallbackMessage = 'Request fa
 
   if (isAxiosError(error)) {
     const responseData = error.response?.data as
-      | { detail?: unknown; message?: string }
-      | string
-      | undefined;
+      { detail?: unknown; message?: string } | string | undefined;
 
     const responseMessage = getMessageFromResponsePayload(responseData);
     if (responseMessage) {

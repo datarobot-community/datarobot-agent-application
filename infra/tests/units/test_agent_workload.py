@@ -419,14 +419,15 @@ class TestOtelEndpointEnvVar:
 
 
 class TestRuntimeParamEnvVars:
-    def test_credential_type_becomes_dr_credential(self, monkeypatch):
+    @pytest.mark.parametrize(
+        "param_key", ["SESSION_SECRET_KEY", "EXTERNAL_MCP_HEADERS"]
+    )
+    def test_credential_type_becomes_dr_credential(self, monkeypatch, param_key):
         workload = _workload_module(monkeypatch)
-        params = [
-            RuntimeParam(key="SESSION_SECRET_KEY", type="credential", value="cred-id")
-        ]
+        params = [RuntimeParam(key=param_key, type="credential", value="cred-id")]
         env_vars = workload._runtime_param_env_vars(params)
         assert len(env_vars) == 1
-        assert env_vars[0].name == "SESSION_SECRET_KEY"
+        assert env_vars[0].name == param_key
         assert env_vars[0].source == "dr-credential"
         assert env_vars[0].dr_credential_id == "cred-id"
         assert env_vars[0].key == "apiToken"

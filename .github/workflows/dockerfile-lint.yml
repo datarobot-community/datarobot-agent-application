@@ -6,6 +6,7 @@ on:
     paths:
       - '**Dockerfile'
       - '**Dockerfile.*'
+      - '.github/workflows/dockerfile-lint.yml'
     branches:
       - main
       - 'release/*'
@@ -13,6 +14,7 @@ on:
     paths:
       - '**Dockerfile'
       - '**Dockerfile.*'
+      - '.github/workflows/dockerfile-lint.yml'
   workflow_dispatch:
 
 jobs:
@@ -21,7 +23,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      # hadolint-action v3.5.0's `recursive` input fails when its `**/Dockerfile` glob
+      # (globstar, no dotglob) matches nothing, so count the matches with the same glob first.
+      - name: Find Dockerfiles
+        id: find
+        run: |
+          shopt -s globstar nullglob
+          files=(**/Dockerfile)
+          echo "Dockerfiles to lint: ${files[*]:-none}"
+          echo "count=${#files[@]}" >> "$GITHUB_OUTPUT"
       - name: Run Hadolint
+        if: steps.find.outputs.count != '0'
         uses: hadolint/hadolint-action@v3.5.0
         with:
           recursive: true

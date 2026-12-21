@@ -90,12 +90,7 @@ export type StepStartUIPart = {
 };
 
 export type ContentPart =
-  | TextUIPart
-  | ReasoningUIPart
-  | ToolInvocationUIPart
-  | SourceUIPart
-  | FileUIPart
-  | StepStartUIPart;
+  TextUIPart | ReasoningUIPart | ToolInvocationUIPart | SourceUIPart | FileUIPart | StepStartUIPart;
 
 export type MessageContent = {
   format: number;

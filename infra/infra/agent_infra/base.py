@@ -81,6 +81,20 @@ SESSION_SECRET_KEY: Final[str] = "SESSION_SECRET_KEY"
 IDP_AGENT_ID_PARAM: Final[str] = "IDP_AGENT_ID"
 PRIVATE_JWK_PARAM: Final[str] = "IDP_AGENT_PRIVATE_KEY_JWK"
 AGENT_CARD_REGISTRY_SOFT_CACHE_TTL: Final[str] = "AGENT_CARD_REGISTRY_SOFT_CACHE_TTL"
+AGENT_CARD_REGISTRY_PATH: Final[str] = "AGENT_CARD_REGISTRY_PATH"
+AGENT_CARD_REGISTRY_SOURCE: Final[str] = "AGENT_CARD_REGISTRY_SOURCE"
+# The agent card registry settings datarobot-genai's dragent reads (>= 0.31.3 for PATH and
+# SOURCE), carried from .env to the deployment when set. On the Agent Runtime Grid, which has
+# no monolith, the registry is agent-discovery at /api/v2/discovery/agentCards/:
+# AGENT_CARD_REGISTRY_PATH=/discovery/agentCards/ (docs/agent/agent2agent.md).
+AGENT_CARD_REGISTRY_SETTINGS: Final[tuple[str, ...]] = (
+    "AGENT_CARD_REGISTRY_CACHE_TTL",
+    AGENT_CARD_REGISTRY_SOFT_CACHE_TTL,
+    "AGENT_CARD_REGISTRY_TIMEOUT",
+    "AGENT_CARD_REGISTRY_ON_DUPLICATE",
+    AGENT_CARD_REGISTRY_SOURCE,
+    AGENT_CARD_REGISTRY_PATH,
+)
 # Toggles for the ``datarobot_moderation`` middleware (datarobot-genai >= 0.31.2 reads
 # the plain env var), carried from .env to the deployment. Always declared, so they can
 # be changed on a Custom Models deployment without redeploying.
@@ -478,17 +492,24 @@ def get_mcp_runtime_parameters_from_env(
         )
         pulumi.info(f"MCP configured with external server: {external_mcp_url}")
 
-    # Add optional EXTERNAL_MCP_HEADERS
-    external_mcp_headers = os.environ.get("EXTERNAL_MCP_HEADERS")
+    # Add optional EXTERNAL_MCP_HEADERS as a credential so auth tokens inside
+    # the header JSON are not stored in plaintext on the model.
+    external_mcp_headers = os.environ.get("EXTERNAL_MCP_HEADERS", "").strip()
     if external_mcp_headers:
+        external_mcp_headers_cred = pulumi_datarobot.ApiTokenCredential(
+            agent_asset_name + " External MCP Headers",
+            args=pulumi_datarobot.ApiTokenCredentialArgs(
+                api_token=str(external_mcp_headers)
+            ),
+        )
         mcp_runtime_parameters.append(
             pulumi_datarobot.CustomModelRuntimeParameterValueArgs(
                 key="EXTERNAL_MCP_HEADERS",
-                type="string",
-                value=external_mcp_headers,
+                type="credential",
+                value=external_mcp_headers_cred.id,
             )
         )
-        pulumi.info(f"External MCP configured with headers: {external_mcp_headers}")
+        pulumi.info("External MCP configured with headers credential")
 
     # Add optional EXTERNAL_MCP_TRANSPORT parameter
     external_mcp_transport = os.environ.get("EXTERNAL_MCP_TRANSPORT")
@@ -605,7 +626,7 @@ def build_shared_agent_runtime_parameters() -> list[
     container env var (plain value, or a ``dr-credential`` reference for
     ``type="credential"`` entries — see ``workload.py``).
 
-    As a side effect, creates the session-secret / IDP-JWK
+    As a side effect, creates the session-secret / IDP-JWK / external-MCP-headers
     credentials — all
     runtime-agnostic. Excludes ``CUSTOM_MODEL_WORKERS``: that parameter is a
     DataRobot custom-model-container gunicorn-wrapper convention with no
@@ -661,18 +682,17 @@ def build_shared_agent_runtime_parameters() -> list[
         )
         pulumi.info(f"Configured with IDP_AGENT_ID: {idp_agent_id}")
 
-    soft_cache_ttl = os.environ.get(AGENT_CARD_REGISTRY_SOFT_CACHE_TTL, "").strip()
-    if soft_cache_ttl:
-        params.append(
-            pulumi_datarobot.CustomModelRuntimeParameterValueArgs(
-                key=AGENT_CARD_REGISTRY_SOFT_CACHE_TTL,
-                type="string",  # numeric is not compatible with DataRobotAppFrameworkBaseSettings
-                value=soft_cache_ttl,
-            ),
-        )
-        pulumi.info(
-            f"Configured with AGENT_CARD_REGISTRY_SOFT_CACHE_TTL: {soft_cache_ttl}"
-        )
+    for registry_setting in AGENT_CARD_REGISTRY_SETTINGS:
+        registry_value = os.environ.get(registry_setting, "").strip()
+        if registry_value:
+            params.append(
+                pulumi_datarobot.CustomModelRuntimeParameterValueArgs(
+                    key=registry_setting,
+                    type="string",  # numeric is not compatible with DataRobotAppFrameworkBaseSettings
+                    value=registry_value,
+                ),
+            )
+            pulumi.info(f"Configured with {registry_setting}: {registry_value}")
 
     private_jwk = os.environ.get(PRIVATE_JWK_PARAM)
     if private_jwk:

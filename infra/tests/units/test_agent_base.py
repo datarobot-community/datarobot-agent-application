@@ -134,7 +134,8 @@ def base_mocks(monkeypatch, tmp_path):
         return credential
 
     monkeypatch.setattr(
-        "pulumi_datarobot.ApiTokenCredential", create_api_token_credential
+        "pulumi_datarobot.ApiTokenCredential",
+        MagicMock(side_effect=create_api_token_credential),
     )
 
     yield
@@ -556,6 +557,10 @@ class TestGetMcpCustomModelRuntimeParameters:
         )
         monkeypatch.setenv("EXTERNAL_MCP_TRANSPORT", "sse")
         monkeypatch.setattr(base, "maybe_import_from_module", lambda m, o: None)
+        base.pulumi.info.reset_mock()
+        base.pulumi.export.reset_mock()
+        base.pulumi_datarobot.ApiTokenCredential.reset_mock()
+        base.pulumi_datarobot.ApiTokenCredentialArgs.reset_mock()
 
         result = base.get_mcp_custom_model_runtime_parameters()
 
@@ -563,11 +568,21 @@ class TestGetMcpCustomModelRuntimeParameters:
         by_key = {p.key: p for p in result}
         assert by_key["MCP_DEPLOYMENT_ID"].value == "test-deployment-123"
         assert by_key["EXTERNAL_MCP_URL"].value == "https://example.com/mcp"
-        assert (
-            by_key["EXTERNAL_MCP_HEADERS"].value
-            == '{"Authorization": "Bearer token123"}'
-        )
+        assert by_key["EXTERNAL_MCP_HEADERS"].type == "credential"
+        assert by_key["EXTERNAL_MCP_HEADERS"].value._val == "mock-credential-id"
         assert by_key["EXTERNAL_MCP_TRANSPORT"].value == "sse"
+        base.pulumi_datarobot.ApiTokenCredentialArgs.assert_called_once_with(
+            api_token='{"Authorization": "Bearer token123"}'
+        )
+        base.pulumi_datarobot.ApiTokenCredential.assert_called_once_with(
+            "[unittest] [agent] External MCP Headers",
+            args=base.pulumi_datarobot.ApiTokenCredentialArgs.return_value,
+        )
+        assert not any(
+            "token123" in str(call)
+            for call in base.pulumi.info.call_args_list
+            + base.pulumi.export.call_args_list
+        )
 
     def test_without_mcp_module_forwards_env(self, monkeypatch):
         """A project with no co-deployed MCP server sends the agent to the server in .env."""
@@ -580,20 +595,94 @@ class TestGetMcpCustomModelRuntimeParameters:
         monkeypatch.setenv("EXTERNAL_MCP_URL", "https://example.com/mcp/")
         monkeypatch.setenv("EXTERNAL_MCP_HEADERS", '{"X-Api-Key": "key123"}')
         monkeypatch.setenv("EXTERNAL_MCP_TRANSPORT", "sse")
+        base.pulumi.info.reset_mock()
+        base.pulumi_datarobot.ApiTokenCredentialArgs.reset_mock()
 
         result = base.get_mcp_custom_model_runtime_parameters()
 
-        assert [(p.key, p.type, p.value) for p in result] == [
-            ("MCP_WORKLOAD_ID", "string", "0123456789abcdef01234567"),
-            ("MCP_DEPLOYMENT_ID", "string", "76543210fedcba9876543210"),
-            ("EXTERNAL_MCP_URL", "string", "https://example.com/mcp"),
-            ("EXTERNAL_MCP_HEADERS", "string", '{"X-Api-Key": "key123"}'),
-            ("EXTERNAL_MCP_TRANSPORT", "string", "sse"),
+        assert [(p.key, p.type) for p in result] == [
+            ("MCP_WORKLOAD_ID", "string"),
+            ("MCP_DEPLOYMENT_ID", "string"),
+            ("EXTERNAL_MCP_URL", "string"),
+            ("EXTERNAL_MCP_HEADERS", "credential"),
+            ("EXTERNAL_MCP_TRANSPORT", "string"),
         ]
+        by_key = {p.key: p for p in result}
+        assert by_key["MCP_WORKLOAD_ID"].value == "0123456789abcdef01234567"
+        assert by_key["MCP_DEPLOYMENT_ID"].value == "76543210fedcba9876543210"
+        assert by_key["EXTERNAL_MCP_URL"].value == "https://example.com/mcp"
+        assert by_key["EXTERNAL_MCP_HEADERS"].value._val == "mock-credential-id"
+        assert by_key["EXTERNAL_MCP_TRANSPORT"].value == "sse"
+        base.pulumi_datarobot.ApiTokenCredentialArgs.assert_called_once_with(
+            api_token='{"X-Api-Key": "key123"}'
+        )
         assert not any(
-            "MCP not configured" in str(call)
+            "MCP not configured" in str(call) or "key123" in str(call)
             for call in base.pulumi.info.call_args_list
         )
+
+    def test_external_mcp_headers_stored_as_credential_without_logging_value(
+        self, monkeypatch
+    ):
+        import infra.agent_infra.base as base
+
+        monkeypatch.setitem(sys.modules, "infra.mcp_server", None)
+        for key in ("MCP_WORKLOAD_ID", "MCP_DEPLOYMENT_ID", "EXTERNAL_MCP_TRANSPORT"):
+            monkeypatch.delenv(key, raising=False)
+        monkeypatch.setenv(
+            "EXTERNAL_MCP_URL",
+            "https://app.datarobot.com/api/v2/genai/globalmcp/mcp",
+        )
+        monkeypatch.setenv(
+            "EXTERNAL_MCP_HEADERS", '{"Authorization": "Bearer secret-token-xyz"}'
+        )
+        base.pulumi.info.reset_mock()
+        base.pulumi.warn.reset_mock()
+        base.pulumi.export.reset_mock()
+        base.pulumi_datarobot.ApiTokenCredential.reset_mock()
+        base.pulumi_datarobot.ApiTokenCredentialArgs.reset_mock()
+
+        result = base.get_mcp_custom_model_runtime_parameters()
+
+        headers_param = next(p for p in result if p.key == "EXTERNAL_MCP_HEADERS")
+        assert headers_param.type == "credential"
+        assert headers_param.value._val == "mock-credential-id"
+        base.pulumi_datarobot.ApiTokenCredentialArgs.assert_called_once_with(
+            api_token='{"Authorization": "Bearer secret-token-xyz"}'
+        )
+        base.pulumi_datarobot.ApiTokenCredential.assert_called_once_with(
+            "[unittest] [agent] External MCP Headers",
+            args=base.pulumi_datarobot.ApiTokenCredentialArgs.return_value,
+        )
+        base.pulumi.info.assert_any_call(
+            "External MCP configured with headers credential"
+        )
+        for call in (
+            base.pulumi.info.call_args_list
+            + base.pulumi.warn.call_args_list
+            + base.pulumi.export.call_args_list
+        ):
+            assert "secret-token-xyz" not in str(call)
+            assert "Authorization" not in str(call)
+
+    def test_external_mcp_headers_blank_is_ignored(self, monkeypatch):
+        import infra.agent_infra.base as base
+
+        monkeypatch.setitem(sys.modules, "infra.mcp_server", None)
+        for key in (
+            "MCP_WORKLOAD_ID",
+            "MCP_DEPLOYMENT_ID",
+            "EXTERNAL_MCP_URL",
+            "EXTERNAL_MCP_TRANSPORT",
+        ):
+            monkeypatch.delenv(key, raising=False)
+        monkeypatch.setenv("EXTERNAL_MCP_HEADERS", "   ")
+        base.pulumi_datarobot.ApiTokenCredential.reset_mock()
+
+        result = base.get_mcp_custom_model_runtime_parameters()
+
+        assert result == []
+        base.pulumi_datarobot.ApiTokenCredential.assert_not_called()
 
     def test_without_mcp_module_or_env_forwards_nothing(self, monkeypatch):
         import infra.agent_infra.base as base
@@ -1120,6 +1209,33 @@ class TestBuildSharedAgentRuntimeParameters:
         monkeypatch.setenv("AGENT_CARD_REGISTRY_SOFT_CACHE_TTL", "  ")
         params = base.build_shared_agent_runtime_parameters()
         assert not any(p.key == "AGENT_CARD_REGISTRY_SOFT_CACHE_TTL" for p in params)
+
+    @pytest.mark.parametrize(
+        ("key", "value"),
+        [
+            ("AGENT_CARD_REGISTRY_PATH", "/discovery/agentCards/"),
+            ("AGENT_CARD_REGISTRY_SOURCE", "prefer_enclave"),
+            ("AGENT_CARD_REGISTRY_CACHE_TTL", "3600"),
+            ("AGENT_CARD_REGISTRY_TIMEOUT", "9"),
+            ("AGENT_CARD_REGISTRY_ON_DUPLICATE", "last"),
+        ],
+    )
+    def test_registry_setting_included_when_set(self, monkeypatch, key, value):
+        import infra.agent_infra.base as base
+
+        monkeypatch.setenv(key, f" {value} ")
+        params = base.build_shared_agent_runtime_parameters()
+        param = next(p for p in params if p.key == key)
+        assert param.type == "string"
+        assert param.value == value
+
+    def test_registry_settings_absent_when_unset(self, monkeypatch):
+        import infra.agent_infra.base as base
+
+        for key in base.AGENT_CARD_REGISTRY_SETTINGS:
+            monkeypatch.delenv(key, raising=False)
+        params = base.build_shared_agent_runtime_parameters()
+        assert not any(p.key in base.AGENT_CARD_REGISTRY_SETTINGS for p in params)
 
     def test_private_jwk_becomes_credential(self, monkeypatch):
         import infra.agent_infra.base as base

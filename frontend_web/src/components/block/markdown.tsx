@@ -26,8 +26,7 @@ import { unwrapMarkdownCodeBlocks } from '@/lib/unwrap-markdown-code-blocks';
 
 type MarkdownComponents = {
   [Key in keyof JSX.IntrinsicElements]?:
-    | ComponentType<JSX.IntrinsicElements[Key] & ExtraProps>
-    | keyof JSX.IntrinsicElements;
+    ComponentType<JSX.IntrinsicElements[Key] & ExtraProps> | keyof JSX.IntrinsicElements;
 };
 
 /* eslint-disable @typescript-eslint/no-unused-vars */

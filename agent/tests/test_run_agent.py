@@ -88,3 +88,62 @@ def test_run_agent_requires_the_arguments_it_cannot_default() -> None:
 
     assert result.returncode == 2
     assert "--chat_completion" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("preset", "expected_endpoint", "expected_headers"),
+    [
+        # Codespace kernels: the notebooks service presets only the endpoint.
+        (
+            {"OTEL_EXPORTER_OTLP_ENDPOINT": "http://preset:4318"},
+            "http://preset:4318",
+            "X-DataRobot-Api-Key=token,X-DataRobot-Entity-Id=use_case-1",
+        ),
+        (
+            {"OTEL_EXPORTER_OTLP_HEADERS": "X-DataRobot-Api-Key=other"},
+            "http://collector:4318",
+            "X-DataRobot-Api-Key=other,X-DataRobot-Entity-Id=use_case-1",
+        ),
+        (
+            {
+                "OTEL_EXPORTER_OTLP_HEADERS": "X-DataRobot-Api-Key=other,"
+                "X-DataRobot-Entity-Id=preset"
+            },
+            "http://collector:4318",
+            "X-DataRobot-Api-Key=other,X-DataRobot-Entity-Id=preset",
+        ),
+        (
+            {},
+            "http://collector:4318",
+            "X-DataRobot-Api-Key=token,X-DataRobot-Entity-Id=use_case-1",
+        ),
+    ],
+)
+def test_otel_setup_keeps_preset_values_and_adds_a_missing_entity_id(
+    preset: dict[str, str], expected_endpoint: str, expected_headers: str
+) -> None:
+    env = {
+        k: v for k, v in os.environ.items() if not k.startswith("OTEL_EXPORTER_OTLP_")
+    }
+    env.update(
+        preset,
+        VENV_DIR=sys.prefix,
+        DATAROBOT_API_TOKEN="token",
+        DATAROBOT_OTEL_COLLECTOR_BASE_URL="http://collector:4318",
+    )
+    code = (
+        "import os, run_agent; run_agent.setup_otel_env_variables('use_case-1'); "
+        "print(os.environ['OTEL_EXPORTER_OTLP_ENDPOINT']); "
+        "print(os.environ['OTEL_EXPORTER_OTLP_HEADERS'])"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        cwd=AGENT_ROOT,
+        timeout=120,
+        env=env,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == [expected_endpoint, expected_headers]

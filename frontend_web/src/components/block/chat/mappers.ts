@@ -16,10 +16,7 @@ import type { MessageResponse } from '@/api/chat/types';
 import type { ChatMessageEvent, ChatStateEventByType } from '@/components/block/chat/types';
 
 type AgUiTextEvent =
-  | TextMessageStartEvent
-  | TextMessageContentEvent
-  | TextMessageEndEvent
-  | TextMessageChunkEvent;
+  TextMessageStartEvent | TextMessageContentEvent | TextMessageEndEvent | TextMessageChunkEvent;
 
 type AgUiReasoningEvent =
   | ReasoningMessageStartEvent

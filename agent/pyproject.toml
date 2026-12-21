@@ -5,14 +5,16 @@ description = "Implementation of agent"
 readme = "README.md"
 requires-python = ">=3.11.5, <3.14"
 dependencies = [
-    "datarobot-genai[langgraph, dragent, auth]>=0.34.3,<0.35.0",
-    "datarobot-mlops==11.1.28",
+    "datarobot-genai[langgraph, dragent, auth]>=0.34.5,<0.35.0",
+    "datarobot-mlops==11.15.4",
     # datarobot.core.config gives us getenv-based runtime parameter loading, plus the
     # DataRobotAppFrameworkBaseSettings and LLMConfig classes that agent/config.py and
     # datarobot-genai both build on. 3.18 is the first release carrying those LLM config
     # pieces. datarobot-genai brings the auth and fs extras along with its own.
     "datarobot[core]>=3.18.0,<4.0.0",
     "gunicorn>=25.0.0",  # We require this to run dragent workers in deployments
+    # First release that works on pandas 3, which the pandas override in [tool.uv] forces.
+    "datarobot-moderations>=11.5.8",
 
     # Keep this in sync with the ag-ui-protocol version in fastapi_server/pyproject.toml of the
     # recipe-datarobot-agent-application.
@@ -248,6 +250,10 @@ exclude-dependencies = [
     "wheel",                    # build-time packaging tool; not a runtime dependency
     "pip",                      # nvidia-nat-core dep; vendors msgpack and setuptools
     "datarobot-early-access",   # randomly overlaps the core `datarobot`
+    # Vertex judge LLM for moderation guards, pulled in via datarobot-moderations[all]; not used.
+    # A guard configured with llm_type GOOGLE fails with ModuleNotFoundError.
+    "google-cloud-aiplatform",
+    "llama-index-llms-vertex",
 ]
 # Managed by cve-sync from policy/. Do not hand-edit between the markers below:
 # `cve-sync sync` regenerates both keys wholesale from policy and drops anything
@@ -269,10 +275,12 @@ constraint-dependencies = [
     "certifi>=2026.10.19",
     "crewai-tools>=1.15.21",
     "dnspython>=2.9.2",
-    "filelock>=4.2.1",
+    "filelock>=4.3.0",
     "fsspec>=2026.6.0",
     "h2>=4.4.1",
     "hpack>=4.2.0",
+    "httpcore2>=2.10.0",
+    "httpx2>=2.12.0",
     "idna>=3.15",
     "joserfc>=1.7.6",
     "jupyter-server>=2.21.0",
@@ -284,8 +292,8 @@ constraint-dependencies = [
     "langchain-text-splitters>=1.1.2",
     "langgraph>=1.2.14",
     "langgraph-checkpoint>=4.1.1",
-    "langgraph-sdk>=0.4.6",
-    "langsmith>=0.8.18",
+    "langgraph-sdk>=0.4.16",
+    "langsmith>=0.16.11",
     "mem0ai>=2.0.18",
     "mistune>=3.3.4",
     "multidict>=6.9.1",
@@ -326,6 +334,7 @@ override-dependencies = [
     "opentelemetry-exporter-otlp-proto-http==1.45.2,<2.0.0",
     "opentelemetry-instrumentation==0.66b2,<0.67",
     "opentelemetry-sdk==1.45.2,<2.0.0",
+    "pandas>=3,<4",
     "python-dotenv>=1.2.2,<2.0.0",
 ]
 # cve-sync:end

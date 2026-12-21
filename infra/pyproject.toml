@@ -9,24 +9,59 @@ requires-python = ">=3.11, <3.14"
 dependencies = [
     "datarobot>=3.8.2",
     "datarobot-pulumi-utils[llm]>=0.1.8",
-    "litellm>=1.72.1,<2.0.0,!=1.82.7,!=1.82.8",
+    "litellm>=1.100.4,<2.0.0,!=1.82.7,!=1.82.8",
+    # LiteLLM needs it to authenticate vertex_ai/ models in verify_llm(); it used to arrive
+    # through google-cloud-aiplatform, excluded in [tool.uv] below.
+    "google-auth>=2.57.1",
     "pulumi>=3.262.0",
     "pulumi-datarobot>=0.13.0",
-    "jinja2>=3.1.5,<4.0",
     "pulumi-command>=1.1.3",
-    "ipdb>=0.13.13",
-    "rpdb>=0.2.0",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest-cov>=6.1.1",
-    "pytest>=7.4.0",
+    "pytest>=9.0.3",
     "ruff>=0.16.0",
     "mypy>=1.8.0",
     "types-PyYAML>=6.0.12",
     "types-requests>=2.31.0",
 ]
+
+[tool.uv]
+exclude-dependencies = [
+    # Pulled in by litellm[google] via datarobot-pulumi-utils[llm]. verify_llm() does not need
+    # it: LiteLLM calls Gemini on Vertex AI over HTTP.
+    "google-cloud-aiplatform",
+    # Needed only by datarobot_pulumi_utils.pulumi.papermill (notebook runs), which infra does not use.
+    "ipykernel",
+    "nbclient",
+]
+# cve-sync:begin
+constraint-dependencies = [
+    "aiohttp>=3.14.4",
+    "anyio>=4.14.2",
+    "certifi>=2026.10.19",
+    "click>=8.3.3",
+    "cryptography>=50.0.0",
+    "filelock>=4.3.0",
+    "fsspec>=2026.6.0",
+    "h2>=4.4.1",
+    "hpack>=4.2.0",
+    "idna>=3.15",
+    "litellm>=1.100.4",
+    "multidict>=6.9.1",
+    "openai>=2.30.0",
+    "opentelemetry-api>=1.45.2",
+    "pyasn1>=0.6.5",
+    "pydantic-settings>=2.14.2",
+    "pygments>=2.20.0",
+    "pytest>=9.0.3",
+    "requests>=2.33.0",
+    "semver>=3.1.3",
+    "urllib3>=2.8.0",
+]
+# cve-sync:end
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I"]

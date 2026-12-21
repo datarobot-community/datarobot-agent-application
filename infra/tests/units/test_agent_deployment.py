@@ -745,7 +745,9 @@ class TestGenerateMetadataYaml:
             RuntimeParam(key="SESSION_SECRET_KEY", type="credential", value=None),
             RuntimeParam(key="CUSTOM_MODEL_WORKERS", type="numeric", value="5"),
             RuntimeParam(
-                key="EXTERNAL_MCP_HEADERS", type="string", value='{"auth": "token"}'
+                key="EXTERNAL_MCP_HEADERS",
+                type="credential",
+                value="mock-credential-id",
             ),
         ]
 
@@ -769,6 +771,7 @@ class TestGenerateMetadataYaml:
         assert params[2]["fieldName"] == "CUSTOM_MODEL_WORKERS"
         assert params[2]["defaultValue"] == "5"
         assert params[3]["fieldName"] == "EXTERNAL_MCP_HEADERS"
+        assert params[3]["type"] == "credential"
         assert "defaultValue" not in params[3]
 
     def test_with_empty_parameters(self, tmp_path):

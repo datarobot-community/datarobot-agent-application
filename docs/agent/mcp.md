@@ -47,7 +47,9 @@ With none of the table's settings set, the agent uses only its other tools.
 
 ## Deployed agents
 
-`dr run deploy` passes the following parameters, if set, from `.env` to the deployed agent as [runtime parameters](./runtime-parameters.md): `MCP_WORKLOAD_ID`, `MCP_DEPLOYMENT_ID`, `EXTERNAL_MCP_URL`, `EXTERNAL_MCP_HEADERS`, and `EXTERNAL_MCP_TRANSPORT`. `MCP_SERVER_PORT` is not passed, because it is only meaningful to the local machine.
+`dr run deploy` passes the following parameters, if set, from `.env` to the deployed agent as [runtime parameters](./runtime-parameters.md): `MCP_WORKLOAD_ID`, `MCP_DEPLOYMENT_ID`, `EXTERNAL_MCP_URL`, `EXTERNAL_MCP_HEADERS`, and `EXTERNAL_MCP_TRANSPORT`. 
+
+    `EXTERNAL_MCP_HEADERS` is stored as a DataRobot credential (`ApiTokenCredential`) and passed as a `credential` runtime parameter so that secrets such as API keys are not stored in plaintext. `MCP_SERVER_PORT` is not passed because it is only meaningful to the local machine.
 
 To point a deployed agent at another server, change the setting in `.env` and run `dr run deploy` again, or edit the runtime parameter on the deployment in DataRobot.
 

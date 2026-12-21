@@ -4,7 +4,6 @@ import { isCancel } from 'axios';
 import {
   type RunAgentInput,
   type RunErrorEvent,
-  type RunFinishedEvent,
   type StateSnapshotEvent,
   type TextMessageContentEvent,
   type TextMessageEndEvent,
@@ -387,7 +386,10 @@ export function useAgUiChat({
         }
         addToolResult({
           toolCallId: params.event.toolCallId,
-          result: params.event.content,
+          result:
+            typeof params.event.content === 'string'
+              ? params.event.content
+              : JSON.stringify(params.event.content),
           endTime: params.event.timestamp ?? Date.now(),
         });
       },
@@ -444,12 +446,7 @@ export function useAgUiChat({
         }
         finishStepEvent(params.event.stepName);
       },
-      async onRunFinishedEvent(
-        params: {
-          event: RunFinishedEvent;
-          result?: unknown;
-        } & AgentSubscriberParams
-      ) {
+      async onRunFinishedEvent(params) {
         const chat = getCurrenChatState(chatId);
         // chat should be present if onRunFinishedEvent is invoked, adding this just in case
         // zustand store was changed in unexpected way

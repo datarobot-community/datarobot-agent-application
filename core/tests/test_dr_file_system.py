@@ -39,7 +39,7 @@ def _make_fs(legacy: Mock) -> DRFileSystem:
     fs = object.__new__(DRFileSystem)
     fs._paths_absent_from_legacy = set()
     fs.default_overwrite_strategy = FilesOverwriteStrategy.REPLACE
-    fs._legacy_fs = legacy  # type: ignore[attr-defined]
+    fs._legacy_fs = legacy
     return fs
 
 

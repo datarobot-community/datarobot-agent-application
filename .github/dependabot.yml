@@ -1,28 +1,21 @@
 ---
-# This file configures the Dependabot for the repository.
+# Weekly version updates, one grouped PR per ecosystem. Security updates come as soon as an
+# advisory is published, grouped the same way. Python dependencies come from the af-component-agent
+# updates, so there is no pip/uv entry here.
 version: 2
 updates:
-  # Maintain dependencies for GitHub Actions.
-  - package-ecosystem: "github-actions"
-    directory: "/"
-    schedule:
-      interval: "weekly"
+  - package-ecosystem: npm
+    directory: /frontend_web
+    schedule: {interval: weekly}
+    labels: ["dependencies", "javascript"]
+    # Major versions break the app or each other (TypeScript 7 vs typescript-eslint), so they are
+    # bumped by hand.
+    ignore: [{dependency-name: "*", update-types: ["version-update:semver-major"]}]
+    groups:
+      npm: {patterns: ["*"], update-types: ["minor", "patch"]}
+      npm-security: {applies-to: security-updates, patterns: ["*"]}
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: weekly}
     open-pull-requests-limit: 5
-    labels:
-      - "dependencies"
-      - "github-actions"
-
-  # Maintain dependencies for Python packages.
-  - package-ecosystem: "pip"
-    insecure-external-code-execution: allow
-    directory: "/"
-    schedule:
-      interval: "daily"
-    pull-request-branch-name:
-      separator: "/"
-    open-pull-requests-limit: 1
-    versioning-strategy: "increase-if-necessary"
-    target-branch: "main"
-    labels:
-      - "dependencies"
-      - "python"
+    labels: ["dependencies", "github-actions"]

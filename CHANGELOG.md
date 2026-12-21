@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased Changes
 
+## 11.12.12
+- Added a `cve-sync` workflow that keeps `core`, `fastapi_server` and `infra` on the CVE floors from `datarobot-oss/cve-sync`, and applied the current floors. `core` no longer caps `fsspec` below 2025.6
+- Fixed 39 of 44 `npm audit` findings in `frontend_web`, all 4 critical among them, by updating `vite`, `concurrently`, `react-router-dom`, `axios`, `streamdown`, `katex`, `zod`, `i18next` and `i18next-cli`, and removing the unused `i18next-parser`. The 5 left come from `@ag-ui/client` 0.0.47, which pins `zod` 3
+- Switched Dependabot from `pip`, which never found a manifest, to weekly grouped `npm` updates for `frontend_web`
+- *Breaking changes*: `core` now requires Python 3.11 or later
+- Updated `pandas` to 3.1.2 in `core`, `fastapi_server` and `infra`
+- Updated `agent` component from 11.11.134 to 11.11.136:
+  - Updated `pandas` from 2.3.3 to 3.1.2 with an override, because `nvidia-nat-core` pins `pandas~=2.2`
+  - Updated `datarobot-genai` from 0.34.3 to 0.34.5 and `datarobot-moderations` from 11.5.0 to 11.5.8, the first release that works on `pandas` 3
+- Removed `google-cloud-aiplatform` and 14 packages only it needed from `infra`; `google-auth` is now a direct dependency
+- Removed dependencies nothing imports: 20 packages from `core`, 44 from `fastapi_server` and 25 from `infra`
+  - `core`: dropped `openai` and the `auth-authlib` and `core` extras of `datarobot`
+  - `fastapi_server`: replaced `fastapi[standard]` with `fastapi`, `jinja2` and `uvicorn[standard]`, dropped `aiohttp` and `ipdb`, and moved `ruff` to the `dev` extra. The `fastapi` CLI, `python-multipart` and `email-validator` are no longer installed
+  - `infra`: dropped `ipdb`, `rpdb`, `jinja2` and the Jupyter packages (`ipykernel`, `nbclient`)
+- Updated `datarobot-mlops` from 11.1.28 to 11.15.4, `langsmith` to 0.17.0 and `langgraph-sdk` to 0.4.17 in `agent`, so `orjson`, which has unpatched critical vulnerabilities, is replaced by its maintained fork `meteorjson`
+- Removed the unused `pdf2image`, `pillow`, `pymupdf`, `python-docx` and `python-pptx` dependencies from `core`, matching `af-component-base`. `pymupdf` is AGPL-3.0 (or a commercial license), and its 2.x releases also pull in `pymupdf-layout` and `pymupdf4llm`, which declare no license
+- Updated `agent` component from 11.11.129 to 11.11.131:
+  - Stored `EXTERNAL_MCP_HEADERS` as a DataRobot `ApiTokenCredential` and passed it as a `credential` runtime parameter instead of a plaintext string, and stopped logging its value during deployment
+  - Fixed OpenTelemetry tracing setup in `agent/run_agent.py` to keep preset `OTEL_EXPORTER_OTLP_ENDPOINT` or `OTEL_EXPORTER_OTLP_HEADERS` while still adding DataRobot authentication headers and `X-DataRobot-Entity-Id` when missing
+- Updated `fastapi_server` component:
+  - Updated OpenTelemetry to `opentelemetry-sdk` 1.46 and instrumentation 0.67, and moved the backend's log export off the deprecated `opentelemetry.sdk._logs` handler
+
 ## 11.12.11
 - Added `chat.requests`, `chat.active` and `chat.response.duration` metrics, and started exporting FastAPI HTTP metrics
 - Raised the minimum DataRobot XP plugin (`xp`) to 2.4.0
